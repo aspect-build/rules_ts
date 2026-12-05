@@ -58,6 +58,32 @@ NATIVE_TYPESCRIPT_VERSIONS = {
             "typescript-win32-x64": "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g==",
         },
     },
+    "7.1.1-rc": {
+        "integrity": "sha512-8GBeyPI2xalJAR8T1dyYUyU026yDCUXBxPzApVh4lihpeeNZ2Co5IXx3Wzx8PTwzscvKs/w6akFPJHOXAqjVjA==",
+        "native_package_integrities": {
+            "typescript-aix-ppc64": "sha512-A4w6SXmeiCvQ634pXF0uOkSy71F+sox5D/gLaZSkvVi7bhaV8DF+lygrYx4VqFZCnK1mlK2VPUJsLAjix3MhIA==",
+            "typescript-android-arm64": "sha512-4ApWgFCkpkxVg5LSJqR0DUvstN71Cx2nkdkREougUsycuURmfmDvgQD5zcEzBHAJKAHWuP1hhDak6Sz6ga7rVQ==",
+            "typescript-darwin-arm64": "sha512-tDIUuPQ93gwgsbuihcx9P+at7hERjA2GzD6UTDcWr866htKfXPlsNP1ZFk5gupy7VqV2NOgRU9ySLkYUoV12Zw==",
+            "typescript-darwin-x64": "sha512-AvI90uGM3PU/N/dRiMxx4ptQB22p0/GNFzKRhGqj1hKB4bSFghaFbiWbYYQwD/PW7iWsenrAiivAu0/TWpgYcA==",
+            "typescript-freebsd-arm64": "sha512-jMSdYpmNcSZXowveJgfbwvW2b9QTfi3Ceb4M2Yej9KKc2iJSK2Wrn/5juBA7xmYXFSEaWtxazXV2Pw+BCwjbYQ==",
+            "typescript-freebsd-x64": "sha512-SfIXX+6hwJ63gU7Vv27lwNKOsshaXd4+pcv7UQzC4ztdDnYwKZI7P4NziiJ/ltibJ0fohL01ElhieggC0mYvLg==",
+            "typescript-linux-arm": "sha512-dz1xJhzb1PW1JDxUh8FTfZx866dimt+hmgVS/3MuWhDEjGN/6SwbW7LGXaMzh6fYbwmzetoFtMqb4Szi/KvUfw==",
+            "typescript-linux-arm64": "sha512-ErmrZiVDmcGamESqbZlT5LzazOY7BGrgb11pwFOdB03fkb8bAAsodxSqvGhzHvVy1J2egPU1ioGLSFgIwm3TBQ==",
+            "typescript-linux-loong64": "sha512-HG6dsMWtAKJGuGE7paSIHaPr86ZgVxqvmsphpXhaSlayjmfYykZajUOxc1WTGLN2aVqOtgFu6+gOqszlYj0pyg==",
+            "typescript-linux-mips64el": "sha512-+p0bdIkkO5ZbMOf6miW5qMYf4+TnFqubl3g0NGcW0mzqe4S9uh0MeeeWo6pFVD3wnHr9YSGsuHUaJ+CBDoMdYQ==",
+            "typescript-linux-ppc64": "sha512-QX6q4gS0+rUkLecprR6IgifQJWfqlD1ykEEoPFDVxxR+EwyWeg3zAujSAYXpZvqdqcVVkFYkwELpQCHfPZvEug==",
+            "typescript-linux-riscv64": "sha512-PEFoeMgDQNQJ3h8H8b87VGoPv7d4Ui24nZlkSkhNkiofrmm/Cych1w+EFHU75fIuEpB17pfnwT5PnNRX+halZA==",
+            "typescript-linux-s390x": "sha512-lPgkut29s/0qf4pMgEMhmMZUtDd/tEgLGTaj9UT7LN+/OmEXuyOmFhcvdPRETvMGE9eN6Ta0pIrqg+V4Jreq6w==",
+            "typescript-linux-x64": "sha512-LNBMfa46T4ENnklipKrmutbPK+oUaU0f9zf35z+9xNy3eT9OGUyNP0ggDk2pEvBXxn/JkH3GsxPL0BPHarhuXg==",
+            "typescript-netbsd-arm64": "sha512-gtOtQe0F5ZmKrGK8fM0SIl+LB/Au2ERlRK5iUOH8dUW2+TvkMpJvy+7Jc3r0sPNc9v6ESL6TUQsEorGVFD3lIA==",
+            "typescript-netbsd-x64": "sha512-6Y0jfH6JBr4aPajy2tj+XaEUmpAFICa5yiFIgWOXKaGI75LzOAtr2Zi3XsMYHT7hfQ1SHP3SxmBxQN6lCxtoQw==",
+            "typescript-openbsd-arm64": "sha512-BL5QTLuMuFbfcQAOfICnceIre/LM9w0eHzUVWifgfvAYucBoXHxD/lmHXl0Qw45JlDR6sacafiwwRTBVOGsHuw==",
+            "typescript-openbsd-x64": "sha512-OruZLHTYZZ5hZMnVvt5YtI1CXybAMBgLjLKhBXm/xZIiF+84BvTvgg+ev5Qzb9ZDTJFqR6xx2PXeBycZixTgqg==",
+            "typescript-sunos-x64": "sha512-75crwI/S0hLmu3IXKosIm05tlWfKtkekE5O96b/fiRzATg5o7pFGJtbR2U28vAaBFcKk61M5JVs+e77iNI55ig==",
+            "typescript-win32-arm64": "sha512-5eXVf7hOBk2irt5TEXkGP5FZ4utPgyNo8MVXNroByNp2DyzQbs5YvgONR6N5rvIrgovtsV8iXm6be3kKPlfdmg==",
+            "typescript-win32-x64": "sha512-iahyJSETEqURiPK5066Y3oruzTRMvnwvr0mFB/AiJoaPJ1SE2lop2dtHWxUzJ1JaAdmow0fdSV1AzDWFxfKPCw==",
+        },
+    },
 }
 
 TOOL_VERSIONS = {
