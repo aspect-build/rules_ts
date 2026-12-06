@@ -66,8 +66,14 @@ function invoke(command, args) {
 }
 
 function diagnostics(log) {
-    return [...log.matchAll(/(?:^|\n)[^\n]*\bcase\.ts\((\d+),(\d+)\): error (TS\d+): ([^\n]+)/g)]
-        .map(([, line, column, code, text]) => `${line}:${column} ${code}: ${text.trim()}`);
+    return log.split('\n').flatMap(line => {
+        const located = /([^/\\\s]+\.tsx?)\((\d+),(\d+)\): error (TS\d+): (.+)$/.exec(line);
+        if (located) {
+            return [`${located[1]}:${located[2]}:${located[3]} ${located[4]}: ${located[5].trim()}`];
+        }
+        const unlocated = /^error (TS\d+): (.+)$/.exec(line.trim());
+        return unlocated ? [`${unlocated[1]}: ${unlocated[2].trim()}`] : [];
+    });
 }
 
 function executionRecords(text) {
