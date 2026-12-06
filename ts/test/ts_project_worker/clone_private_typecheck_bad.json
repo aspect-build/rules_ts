@@ -1,0 +1,4 @@
+{
+    "compilerOptions": {"noEmit": true, "noLib": true, "strict": true},
+    "files": ["clone_private_typecheck_smoke.ts", "clone_private_typecheck_bad.ts"]
+}

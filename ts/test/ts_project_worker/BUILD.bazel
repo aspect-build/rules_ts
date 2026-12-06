@@ -1,0 +1,199 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
+load("@aspect_rules_js//npm:defs.bzl", "npm_link_package")
+load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
+load("//ts:defs.bzl", "ts_project")
+load(":clone_private_typecheck_analysis_test.bzl", "action_test")
+
+package(default_testonly = True)
+
+config_setting(
+    name = "clone_private_macos_arm64",
+    constraint_values = ["@platforms//os:macos", "@platforms//cpu:arm64"],
+)
+
+ts_project(
+    name = "stock_typecheck_smoke",
+    srcs = ["clone_private_typecheck_smoke.ts"],
+    tsconfig = "clone_private_typecheck_smoke.json",
+    no_emit = True,
+    validate = False,
+)
+
+action_test(
+    name = "stock_action_analysis_test",
+    target_under_test = ":stock_typecheck_smoke",
+)
+
+ts_project(
+    name = "clone_private_typecheck_smoke",
+    srcs = ["clone_private_typecheck_smoke.ts"],
+    tsconfig = "clone_private_typecheck_smoke.json",
+    no_emit = True,
+    validate = False,
+    clone_private_typecheck = True,
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+action_test(
+    name = "clone_action_analysis_test",
+    target_under_test = ":clone_private_typecheck_smoke",
+    clone_private = True,
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+filegroup(
+    name = "clone_private_typecheck_smoke_marker",
+    srcs = [":clone_private_typecheck_smoke"],
+    output_group = "typecheck",
+)
+
+ts_project(
+    name = "clone_private_typecheck_default_libs",
+    srcs = ["clone_private_typecheck_default_libs.ts"],
+    tsconfig = "clone_private_typecheck_default_libs.json",
+    no_emit = True,
+    validate = False,
+    clone_private_typecheck = True,
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+filegroup(
+    name = "clone_private_typecheck_default_libs_marker",
+    srcs = [":clone_private_typecheck_default_libs"],
+    output_group = "typecheck",
+)
+
+ts_project(
+    name = "clone_private_typecheck_explicit_ts_libs",
+    srcs = ["clone_private_typecheck_default_libs.ts"],
+    tsconfig = "clone_private_typecheck_default_libs.json",
+    no_emit = True,
+    validate = False,
+    clone_private_typecheck = True,
+    clone_private_typecheck_typescript = "@npm_typescript//:package/lib/typescript.js",
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+filegroup(
+    name = "clone_private_typecheck_explicit_ts_libs_marker",
+    srcs = [":clone_private_typecheck_explicit_ts_libs"],
+    output_group = "typecheck",
+)
+
+ts_project(
+    name = "stock_typecheck_bad",
+    srcs = ["clone_private_typecheck_smoke.ts", "clone_private_typecheck_bad.ts"],
+    tsconfig = "clone_private_typecheck_bad.json",
+    no_emit = True,
+    validate = False,
+    tags = ["manual"],
+)
+
+filegroup(
+    name = "stock_typecheck_bad_marker",
+    srcs = [":stock_typecheck_bad"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "clone_private_typecheck_bad",
+    srcs = ["clone_private_typecheck_smoke.ts", "clone_private_typecheck_bad.ts"],
+    tsconfig = "clone_private_typecheck_bad.json",
+    no_emit = True,
+    validate = False,
+    clone_private_typecheck = True,
+    clone_private_typecheck_typescript = "@npm_typescript//:package/lib/typescript.js",
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+filegroup(
+    name = "clone_private_typecheck_bad_marker",
+    srcs = [":clone_private_typecheck_bad"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "clone_private_typecheck_unsupported_arg",
+    srcs = ["clone_private_typecheck_smoke.ts"],
+    tsconfig = "clone_private_typecheck_smoke.json",
+    no_emit = True,
+    validate = False,
+    clone_private_typecheck = True,
+    args = ["--watch"],
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+filegroup(
+    name = "clone_private_typecheck_unsupported_arg_marker",
+    srcs = [":clone_private_typecheck_unsupported_arg"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "clone_private_typecheck_unsupported_config",
+    srcs = ["clone_private_typecheck_smoke.ts"],
+    tsconfig = "clone_private_typecheck_unsupported_config.json",
+    no_emit = True,
+    validate = False,
+    clone_private_typecheck = True,
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+filegroup(
+    name = "clone_private_typecheck_unsupported_config_marker",
+    srcs = [":clone_private_typecheck_unsupported_config"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+copy_file(
+    name = "copy_clone_private_typecheck_worker",
+    src = "//ts/private:clone_private_typecheck_worker.js",
+    out = "clone_private_typecheck_worker.js",
+)
+
+npm_link_package(
+    name = "node_modules/typescript",
+    src = "@npm_typescript",
+)
+
+js_test(
+    name = "clone_private_typecheck_test",
+    patch_node_fs = False,
+    data = [
+        ":clone_private_typecheck_worker.js",
+        ":node_modules/typescript",
+    ],
+    entry_point = ":clone_private_typecheck.test.js",
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+)
