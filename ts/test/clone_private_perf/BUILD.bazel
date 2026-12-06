@@ -1,0 +1,49 @@
+load("//ts:defs.bzl", "ts_project")
+
+package(default_testonly = True)
+
+config_setting(
+    name = "darwin_arm64",
+    constraint_values = ["@platforms//os:macos", "@platforms//cpu:arm64"],
+)
+
+ts_project(
+    name = "stock",
+    srcs = ["case.ts"],
+    tsconfig = "tsconfig.json",
+    no_emit = True,
+    validate = False,
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "clone",
+    srcs = ["case.ts"],
+    tsconfig = "tsconfig.json",
+    no_emit = True,
+    validate = False,
+    clone_private_typecheck = True,
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":darwin_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+filegroup(
+    name = "stock_check",
+    srcs = [":stock"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+filegroup(
+    name = "clone_check",
+    srcs = [":clone"],
+    output_group = "typecheck",
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":darwin_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
