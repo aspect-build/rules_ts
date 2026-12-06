@@ -12,8 +12,9 @@ node ts/test/ts_project_worker/bazel_typecheck_gate.js \
 
 The script bounds each Bazel command to 120 seconds, limits jobs to four, and leaves the
 output base intact for inspection. It disables lockfile updates and does not edit test
-sources. This is a separate command, **not** a `bazel test` target: starting another Bazel
-server inside a sandboxed test would not test the normal build path reliably.
+sources or workspace convenience links. This is a separate command, **not** a `bazel test`
+target: starting another Bazel server inside a sandboxed test would not test the normal
+build path reliably.
 
 The gate builds filegroup markers (not just `ts_project` default outputs) to force real
 `TsProjectCheck` actions. It requires both stock and opt-in clone-private builds of the
@@ -27,6 +28,12 @@ and checks the inline marker and Bazel's worker execution count. Unexpected anal
 strategy, dependency, or infrastructure failures fail the gate rather than being
 interpreted as expected type errors. These are separate targets; the final build proves
 recovery on valid input, not hot-reload of the same source file in one action.
+
+On a case-insensitive host volume, the gate also builds paired stock/clone actions for
+`./CASE` importing declared `case.ts`. Both must succeed with no diagnostics and their
+respective empty-directory/inline-file markers. A second pair imports host-present but
+undeclared `./SECRET`; both must fail with exactly the same TS2307 diagnostic and no
+successful marker. These four builds are skipped on case-sensitive host volumes.
 
 The existing `clone_private_typecheck_test` covers the adapter's wire protocol and
 in-process behavior separately; it is not a substitute for this Bazel integration gate.

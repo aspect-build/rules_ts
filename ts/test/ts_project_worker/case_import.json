@@ -1,0 +1,4 @@
+{
+  "files": ["case_import.ts"],
+  "compilerOptions": { "types": [], "forceConsistentCasingInFileNames": false }
+}

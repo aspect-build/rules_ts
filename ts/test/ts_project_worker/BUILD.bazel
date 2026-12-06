@@ -8,14 +8,17 @@ package(default_testonly = True)
 
 config_setting(
     name = "clone_private_macos_arm64",
-    constraint_values = ["@platforms//os:macos", "@platforms//cpu:arm64"],
+    constraint_values = [
+        "@platforms//os:macos",
+        "@platforms//cpu:arm64",
+    ],
 )
 
 ts_project(
     name = "stock_typecheck_smoke",
     srcs = ["clone_private_typecheck_smoke.ts"],
-    tsconfig = "clone_private_typecheck_smoke.json",
     no_emit = True,
+    tsconfig = "clone_private_typecheck_smoke.json",
     validate = False,
 )
 
@@ -27,24 +30,24 @@ action_test(
 ts_project(
     name = "clone_private_typecheck_smoke",
     srcs = ["clone_private_typecheck_smoke.ts"],
-    tsconfig = "clone_private_typecheck_smoke.json",
-    no_emit = True,
-    validate = False,
     clone_private_typecheck = True,
+    no_emit = True,
     target_compatible_with = select({
         ":clone_private_macos_arm64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    tsconfig = "clone_private_typecheck_smoke.json",
+    validate = False,
 )
 
 action_test(
     name = "clone_action_analysis_test",
-    target_under_test = ":clone_private_typecheck_smoke",
     clone_private = True,
     target_compatible_with = select({
         ":clone_private_macos_arm64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    target_under_test = ":clone_private_typecheck_smoke",
 )
 
 filegroup(
@@ -56,14 +59,14 @@ filegroup(
 ts_project(
     name = "clone_private_typecheck_default_libs",
     srcs = ["clone_private_typecheck_default_libs.ts"],
-    tsconfig = "clone_private_typecheck_default_libs.json",
-    no_emit = True,
-    validate = False,
     clone_private_typecheck = True,
+    no_emit = True,
     target_compatible_with = select({
         ":clone_private_macos_arm64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    tsconfig = "clone_private_typecheck_default_libs.json",
+    validate = False,
 )
 
 filegroup(
@@ -75,15 +78,15 @@ filegroup(
 ts_project(
     name = "clone_private_typecheck_explicit_ts_libs",
     srcs = ["clone_private_typecheck_default_libs.ts"],
-    tsconfig = "clone_private_typecheck_default_libs.json",
-    no_emit = True,
-    validate = False,
     clone_private_typecheck = True,
     clone_private_typecheck_typescript = "@npm_typescript//:package/lib/typescript.js",
+    no_emit = True,
     target_compatible_with = select({
         ":clone_private_macos_arm64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    tsconfig = "clone_private_typecheck_default_libs.json",
+    validate = False,
 )
 
 filegroup(
@@ -94,11 +97,14 @@ filegroup(
 
 ts_project(
     name = "stock_typecheck_bad",
-    srcs = ["clone_private_typecheck_smoke.ts", "clone_private_typecheck_bad.ts"],
-    tsconfig = "clone_private_typecheck_bad.json",
+    srcs = [
+        "clone_private_typecheck_bad.ts",
+        "clone_private_typecheck_smoke.ts",
+    ],
     no_emit = True,
-    validate = False,
     tags = ["manual"],
+    tsconfig = "clone_private_typecheck_bad.json",
+    validate = False,
 )
 
 filegroup(
@@ -110,17 +116,20 @@ filegroup(
 
 ts_project(
     name = "clone_private_typecheck_bad",
-    srcs = ["clone_private_typecheck_smoke.ts", "clone_private_typecheck_bad.ts"],
-    tsconfig = "clone_private_typecheck_bad.json",
-    no_emit = True,
-    validate = False,
+    srcs = [
+        "clone_private_typecheck_bad.ts",
+        "clone_private_typecheck_smoke.ts",
+    ],
     clone_private_typecheck = True,
     clone_private_typecheck_typescript = "@npm_typescript//:package/lib/typescript.js",
+    no_emit = True,
     tags = ["manual"],
     target_compatible_with = select({
         ":clone_private_macos_arm64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    tsconfig = "clone_private_typecheck_bad.json",
+    validate = False,
 )
 
 filegroup(
@@ -131,18 +140,104 @@ filegroup(
 )
 
 ts_project(
-    name = "clone_private_typecheck_unsupported_arg",
-    srcs = ["clone_private_typecheck_smoke.ts"],
-    tsconfig = "clone_private_typecheck_smoke.json",
+    name = "stock_case_import",
+    srcs = [
+        "case.ts",
+        "case_import.ts",
+    ],
     no_emit = True,
+    tags = ["manual"],
+    tsconfig = "case_import.json",
     validate = False,
+)
+
+filegroup(
+    name = "stock_case_import_marker",
+    srcs = [":stock_case_import"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "clone_private_case_import",
+    srcs = [
+        "case.ts",
+        "case_import.ts",
+    ],
     clone_private_typecheck = True,
-    args = ["--watch"],
+    no_emit = True,
     tags = ["manual"],
     target_compatible_with = select({
         ":clone_private_macos_arm64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    tsconfig = "case_import.json",
+    validate = False,
+)
+
+filegroup(
+    name = "clone_private_case_import_marker",
+    srcs = [":clone_private_case_import"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "stock_case_undeclared",
+    srcs = [
+        "case.ts",
+        "case_undeclared.ts",
+    ],
+    no_emit = True,
+    tags = ["manual"],
+    tsconfig = "case_undeclared.json",
+    validate = False,
+)
+
+filegroup(
+    name = "stock_case_undeclared_marker",
+    srcs = [":stock_case_undeclared"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "clone_private_case_undeclared",
+    srcs = [
+        "case.ts",
+        "case_undeclared.ts",
+    ],
+    clone_private_typecheck = True,
+    no_emit = True,
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    tsconfig = "case_undeclared.json",
+    validate = False,
+)
+
+filegroup(
+    name = "clone_private_case_undeclared_marker",
+    srcs = [":clone_private_case_undeclared"],
+    output_group = "typecheck",
+    tags = ["manual"],
+)
+
+ts_project(
+    name = "clone_private_typecheck_unsupported_arg",
+    srcs = ["clone_private_typecheck_smoke.ts"],
+    args = ["--watch"],
+    clone_private_typecheck = True,
+    no_emit = True,
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":clone_private_macos_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    tsconfig = "clone_private_typecheck_smoke.json",
+    validate = False,
 )
 
 filegroup(
@@ -155,15 +250,15 @@ filegroup(
 ts_project(
     name = "clone_private_typecheck_unsupported_config",
     srcs = ["clone_private_typecheck_smoke.ts"],
-    tsconfig = "clone_private_typecheck_unsupported_config.json",
-    no_emit = True,
-    validate = False,
     clone_private_typecheck = True,
+    no_emit = True,
     tags = ["manual"],
     target_compatible_with = select({
         ":clone_private_macos_arm64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    tsconfig = "clone_private_typecheck_unsupported_config.json",
+    validate = False,
 )
 
 filegroup(
@@ -186,12 +281,12 @@ npm_link_package(
 
 js_test(
     name = "clone_private_typecheck_test",
-    patch_node_fs = False,
     data = [
         ":clone_private_typecheck_worker.js",
         ":node_modules/typescript",
     ],
     entry_point = ":clone_private_typecheck.test.js",
+    patch_node_fs = False,
     target_compatible_with = select({
         "@platforms//os:windows": ["@platforms//:incompatible"],
         "//conditions:default": [],

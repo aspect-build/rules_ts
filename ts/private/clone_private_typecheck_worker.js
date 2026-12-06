@@ -341,6 +341,19 @@ function virtualNamespaceSystem(root, inputPaths, cwd, ts, toolRoot, namespace, 
             }
         }
     }
+    // Resolve casing from the authenticated inventory, never from the host filesystem.
+    const spellings = ts.sys.useCaseSensitiveFileNames ? undefined : new Map();
+    if (spellings) {
+        for (const name of [...files, ...links.keys(), ...[...directories].map(dir => dir.slice(1))]) {
+            if (!name) continue;
+            const folded = name.toLowerCase();
+            const previous = spellings.get(folded);
+            if (previous && previous !== name) {
+                throw new Error(`Ambiguous namespace path casing: ${name}`);
+            }
+            spellings.set(folded, name);
+        }
+    }
     const privateRoot = fs.realpathSync(root);
     let nofollowAny = false;
     if (process.platform === 'darwin') {
@@ -386,7 +399,12 @@ function virtualNamespaceSystem(root, inputPaths, cwd, ts, toolRoot, namespace, 
         const seen = new Set();
         let linked = false;
         for (let i = 0; i < parts.length; i++) {
-            const prefix = parts.slice(0, i + 1).join('/');
+            let prefix = parts.slice(0, i + 1).join('/');
+            const declared = spellings?.get(prefix.toLowerCase());
+            if (declared && declared !== prefix) {
+                parts = [...declared.split('/'), ...parts.slice(i + 1)];
+                prefix = declared;
+            }
             const link = links.get(prefix);
             if (!link) continue;
             if (seen.has(prefix) || seen.size >= 32) {

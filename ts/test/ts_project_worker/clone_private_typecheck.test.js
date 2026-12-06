@@ -1024,6 +1024,71 @@ test('declared npm directory aliases expose only declared canonical files', () =
     }
 });
 
+test('Darwin case-insensitive imports match stock without exposing undeclared or symlinked files',
+    { skip: process.platform !== 'darwin' }, t => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-clone-case-'));
+        try {
+            const project = 'bin/app/tsconfig.json';
+            const main = 'bin/app/main.ts';
+            const declared = 'bin/app/case.ts';
+            const secret = 'bin/app/secret.ts';
+            const output = 'bin/app/check.ok';
+            const toolRoot = path.dirname(require.resolve('typescript'));
+            fs.mkdirSync(path.join(root, 'bin/app'), { recursive: true });
+            fs.writeFileSync(path.join(root, project), JSON.stringify({ files: ['main.ts'],
+                compilerOptions: { noEmit: true, types: [], forceConsistentCasingInFileNames: false } }));
+            fs.writeFileSync(path.join(root, main),
+                'import { value } from "./CASE";\nexport const result: number = value;\n');
+            fs.writeFileSync(path.join(root, declared), 'export const value: number = 42;\n');
+            fs.writeFileSync(path.join(root, secret), 'export const secret = true;\n');
+            if (!fs.existsSync(path.join(root, 'bin/app/CASE.ts'))) {
+                t.skip('requires a case-insensitive host filesystem');
+                return;
+            }
+
+            const projectPath = path.join(root, project);
+            const raw = ts.readConfigFile(projectPath, ts.sys.readFile);
+            assert.equal(raw.error, undefined);
+            const config = ts.parseJsonConfigFileContent(raw.config, ts.sys,
+                path.dirname(projectPath), {}, projectPath);
+            const stock = ts.createProgram({ rootNames: config.fileNames, options: config.options });
+            const stockDiagnostics = [...config.errors, ...ts.getPreEmitDiagnostics(stock)];
+            assert.deepEqual(stockDiagnostics, [], ts.formatDiagnostics(stockDiagnostics, {
+                getCanonicalFileName: name => name.toLowerCase(),
+                getCurrentDirectory: () => path.join(root, 'bin'),
+                getNewLine: () => ts.sys.newLine,
+            }));
+
+            const inputs = [project, main, declared];
+            const request = adapter.decodeRequest(wireRequest(inputs,
+                [`--project=${project}`, `--output=${output}`], wireNamespace(inputs)));
+            const manifest = { bindir: 'bin', output,
+                args: ['--project', 'app/tsconfig.json', '--noEmit'] };
+            const response = responseFields(adapter.handle(request, manifest, ts, root, toolRoot));
+            assert.equal(response.get(1), 0, response.get(2)?.toString('utf8'));
+            assert.equal(response.get(2).toString('utf8'), '');
+            assert.equal(response.get(5).toString('utf8'), 'typecheck ok\n');
+
+            const sys = adapter.virtualSystem(root, inputs, '/bin', ts, toolRoot,
+                { files: inputs, links: {} });
+            assert.equal(sys.readFile('/BIN/APP/CASE.ts'), 'export const value: number = 42;\n');
+            assert.equal(sys.realpath('/BIN/APP/CASE.ts'), '/' + declared);
+            assert.equal(sys.fileExists('/BIN/APP/SECRET.ts'), false);
+            assert.equal(sys.readFile('/BIN/APP/SECRET.ts'), undefined);
+            assert.equal(ts.resolveModuleName('./SECRET', '/bin/app/main.ts', config.options, sys)
+                .resolvedModule, undefined);
+            assert.throws(() => adapter.virtualSystem(root, [], '/bin', ts, toolRoot,
+                { files: [declared, 'bin/app/CASE.ts'], links: {} }),
+            /Ambiguous namespace path casing/);
+
+            fs.unlinkSync(path.join(root, declared));
+            fs.symlinkSync('secret.ts', path.join(root, declared));
+            assert.throws(() => sys.readFile('/BIN/APP/CASE.ts'), /Staged namespace file changed/);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
 test('a declared tool path does not expose a package missing from private inputs', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-clone-tool-only-'));
     try {
