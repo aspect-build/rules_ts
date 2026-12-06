@@ -15,8 +15,10 @@ Results must be a new file directly in this directory. The runner records the Ba
 binary SHA-256 (verified before each invocation and after the last), per-invocation
 whole-Bazel wall time, exit status, diagnostics, source-copy wall time, and
 execution-log runner in JSON; raw Bazel execution logs remain in the output base.
-It primes both identical typecheck targets, then edits **only `case.ts` here** six times
-with unique valid content, building each target after each edit. It alternates order
+It primes both identical typecheck targets, then edits **only `case.ts` here** six times,
+changing the final array value from `3` to `4` through `9` so the valid TypeScript
+values and computed total change in every warm pair. Each edit has a distinct source
+SHA-256, and both targets are built after each edit. It alternates order
 with each arm running first three times, then tests one edited TS2322 diagnostic case.
 The first arm after each edit also runs the shared source-copy action; this work is
 recorded separately and balanced across arms, not attributed to the typecheck action.

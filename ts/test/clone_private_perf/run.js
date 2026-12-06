@@ -172,8 +172,12 @@ try {
     assert(bin.startsWith(outputBase + path.sep), `Unexpected bazel-bin: ${bin}`);
     fs.mkdirSync(logDir);
     pair('prime', false, ['stock', 'clone'], bin);
+    const warmSourceHashes = new Set();
     for (let round = 1; round <= 6; round++) {
-        const edited = baseline + `// warm edit ${runId} round ${round}\n`;
+        const edited = baseline.replace('[1, 2, 3]', `[1, 2, ${round + 3}]`);
+        const sourceHash = crypto.createHash('sha256').update(edited).digest('hex');
+        assert(!warmSourceHashes.has(sourceHash), `warm-${round}: duplicate source`);
+        warmSourceHashes.add(sourceHash);
         writeSource(edited);
         pair(`warm-${round}`, false, round % 2 ? ['stock', 'clone'] : ['clone', 'stock'], bin);
     }
