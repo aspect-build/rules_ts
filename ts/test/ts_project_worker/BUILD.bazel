@@ -271,7 +271,7 @@ filegroup(
 copy_file(
     name = "copy_clone_private_typecheck_worker",
     src = "//ts/private:clone_private_typecheck_worker.js",
-    out = "clone_private_typecheck_worker.js",
+    out = "clone_private_typecheck_worker.cjs",
 )
 
 npm_link_package(
@@ -282,7 +282,7 @@ npm_link_package(
 js_test(
     name = "clone_private_typecheck_test",
     data = [
-        ":clone_private_typecheck_worker.js",
+        ":clone_private_typecheck_worker.cjs",
         ":node_modules/typescript",
     ],
     entry_point = ":clone_private_typecheck.test.js",

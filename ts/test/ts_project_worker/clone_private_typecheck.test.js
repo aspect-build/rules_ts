@@ -10,7 +10,7 @@ const ts = require('typescript');
 let adapter;
 let workerModulePath;
 try {
-    workerModulePath = require.resolve('./clone_private_typecheck_worker');
+    workerModulePath = require.resolve('./clone_private_typecheck_worker.cjs');
     adapter = require(workerModulePath);
 } catch (error) {
     if (error.code !== 'MODULE_NOT_FOUND' || !error.message.includes('clone_private_typecheck_worker')) {
