@@ -17,7 +17,7 @@ exports_files(["package/lib/typescript.js"])
 
 filegroup(
     name = "typescript_libs",
-    srcs = glob(["package/lib/lib*.d.ts"]),
+    srcs = glob(["package/lib/lib*.d.ts"], allow_empty = True),
     visibility = ["//visibility:public"],
 )
 
