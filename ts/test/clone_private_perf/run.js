@@ -40,8 +40,10 @@ function bazelHash() {
 const binarySha256 = bazelHash();
 const runId = crypto.randomUUID();
 const logDir = path.join(outputBase, 'perf-logs');
+const symlinkPrefix = path.join(outputBase, 'links/bazel-');
 const startup = [`--output_base=${outputBase}`];
 const buildFlags = ['--jobs=4', '--color=no', '--curses=no', '--lockfile_mode=off',
+    `--symlink_prefix=${symlinkPrefix}`,
     '--noremote_accept_cached', '--noremote_upload_local_results',
     '--experimental_darwin_sandbox_clone_private_workers'];
 const report = {
@@ -103,6 +105,9 @@ function check(variant, phase, expectedError, bin) {
     const checks = spawns.filter(spawn => spawn.mnemonic === 'TsProjectCheck');
     assert.equal(checks.length, 1, `${phase}/${variant}: expected one executed TsProjectCheck\n${result.log}`);
     const action = checks[0];
+    const copyActions = spawns.filter(spawn => spawn.mnemonic === 'CopyFile' &&
+        spawn.inputs?.some(input => input.path === `${relativePackage}/case.ts`));
+    assert(copyActions.length <= 1, `${phase}/${variant}: unexpected source copies`);
     assert.equal(action.cacheHit, false, `${phase}/${variant}: cached check: ${action.runner}`);
     assert.equal(action.exitCode === 0, !expectedError, `${phase}/${variant}: action exit mismatch`);
     assert.match(action.runner, variant === 'clone' ? /worker/ : /darwin-sandbox/);
@@ -130,7 +135,8 @@ function check(variant, phase, expectedError, bin) {
     const row = { phase, variant, elapsedMs: result.elapsedMs, exitStatus: result.status,
         diagnostics: parsed, runner: action.runner, actionCacheHit: action.cacheHit,
         actionExitCode: action.exitCode, sourceSha256,
-        actionExecutionWallTime: action.metrics?.executionWallTime, executionLog };
+        actionExecutionWallTime: action.metrics?.executionWallTime,
+        sourceCopyWallTime: copyActions[0]?.metrics?.executionWallTime || null, executionLog };
     report.runs.push(row);
     console.log(`${phase} ${variant}: ${row.elapsedMs} ms, exit ${row.exitStatus}, ${row.runner}`);
     return row;
@@ -146,22 +152,27 @@ function pair(phase, expectedError, order, bin) {
 }
 
 let lastWritten = baseline;
+function writeSource(next) {
+    assert.equal(fs.readFileSync(source, 'utf8'), lastWritten,
+        'Fixture source changed externally; refusing to overwrite it');
+    fs.writeFileSync(source, next);
+    lastWritten = next;
+}
 try {
-    const info = invoke('info', ['--lockfile_mode=off', 'bazel-bin']);
+    fs.mkdirSync(path.dirname(symlinkPrefix), { recursive: true });
+    const info = invoke('info', ['--lockfile_mode=off', `--symlink_prefix=${symlinkPrefix}`, 'bazel-bin']);
     assert.equal(info.status, 0, info.log);
     const bin = info.stdout.trim().split('\n').at(-1);
     assert(bin.startsWith(outputBase + path.sep), `Unexpected bazel-bin: ${bin}`);
     fs.mkdirSync(logDir);
     pair('prime', false, ['stock', 'clone'], bin);
-    for (let round = 1; round <= 3; round++) {
+    for (let round = 1; round <= 6; round++) {
         const edited = baseline + `// warm edit ${runId} round ${round}\n`;
-        fs.writeFileSync(source, edited);
-        lastWritten = edited;
+        writeSource(edited);
         pair(`warm-${round}`, false, round % 2 ? ['stock', 'clone'] : ['clone', 'stock'], bin);
     }
     const invalid = baseline + `// diagnostic edit ${runId}\nexport const mismatch: string = 42;\n`;
-    fs.writeFileSync(source, invalid);
-    lastWritten = invalid;
+    writeSource(invalid);
     pair('diagnostic', true, ['stock', 'clone'], bin);
     assert.equal(bazelHash(), binarySha256, 'Bazel executable changed during measurement');
     fs.writeFileSync(results, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
