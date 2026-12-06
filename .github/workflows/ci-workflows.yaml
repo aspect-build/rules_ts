@@ -49,7 +49,7 @@ jobs:
                 - { path: "e2e/external_dep", slug: "e2e-external_dep" }
                 - { path: "e2e/external_dep/app", slug: "e2e-external_dep-app" }
                 bazel:
-                - { id: "bazel-7", version: "7.x", flags: "" }
+                - { id: "bazel-7", version: "7.x", flags: "--bazel-flag=--lockfile_mode=update" }
                 - { id: "bazel-8", version: "8.x", flags: "--bazel-flag=--lockfile_mode=update" }
                 - { id: "bazel-9", version: "9.x", flags: "--bazel-flag=--lockfile_mode=update" }
                 # TODO: switch to 10.x once a 10.x LTS release exists

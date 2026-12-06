@@ -1,0 +1,4 @@
+{
+  "files": ["case_undeclared.ts"],
+  "compilerOptions": { "types": [], "forceConsistentCasingInFileNames": false }
+}
