@@ -10,12 +10,30 @@ It is used to force Bazel to build some of its dependencies, in the case where
 `--build_tests_only` would have otherwise caused those to be skipped.
 """
 
+# The test writes its own JUnit report. Without one, Bazel generates a report
+# from the test log after the test has run, as a second spawn (generate-xml.sh)
+# that is scheduled like the test itself.
+_TEST_SCRIPT = """#!/usr/bin/env bash
+if [[ -n "${XML_OUTPUT_FILE:-}" ]]; then
+  name="$(printf '%s' "${TEST_TARGET:-}" | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g; s/"/\\&quot;/g')"
+  cat >"$XML_OUTPUT_FILE" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="$name" tests="1" failures="0" errors="0">
+    <testcase name="$name" status="run"></testcase>
+  </testsuite>
+</testsuites>
+EOF
+fi
+exit 0
+"""
+
 def _build_test_impl(ctx):
     # See https://github.com/bazelbuild/bazel-skylib/blob/1.8.0/rules/build_test.bzl#L19-L34
 
     is_windows = ctx.target_platform_has_constraint(ctx.attr._windows_constraint[platform_common.ConstraintValueInfo])
     extension = ".bat" if is_windows else ".sh"
-    content = "exit 0" if is_windows else "#!/usr/bin/env bash\nexit 0"
+    content = "exit 0" if is_windows else _TEST_SCRIPT
     executable = ctx.actions.declare_file(ctx.label.name + extension)
     ctx.actions.write(
         output = executable,
