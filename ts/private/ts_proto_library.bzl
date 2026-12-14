@@ -1,16 +1,15 @@
 "Private implementation details for ts_proto_library"
 
 load("@bazel_lib//lib:copy_to_bin.bzl", "COPY_FILE_TO_BIN_TOOLCHAINS")
-load("@bazel_lib//lib:platform_utils.bzl", "platform_utils")
 load("@rules_proto//proto:defs.bzl", "ProtoInfo", "proto_common")
 load("@rules_proto//proto:proto_common.bzl", proto_toolchains = "toolchains")
+load(":exec_os.bzl", "ExecOsInfo")
 
 _PROTO_TOOLCHAIN_TYPE = "@rules_proto//proto:toolchain_type"
 
-def _windows_path_normalize(path):
-    """Changes forward slashs to backslashs for Windows paths."""
-    host_is_windows = platform_utils.host_platform_is_windows()
-    if host_is_windows:
+def _windows_path_normalize(ctx, path):
+    """Changes forward slashs to backslashs when the action runs on Windows."""
+    if ctx.attr._exec_os[ExecOsInfo].is_windows:
         return path.replace("/", "\\")
     return path
 
@@ -80,19 +79,19 @@ def _protoc_action(ctx, proto_info, outputs):
         fail("protoc_gen_options.target must be 'js+dts'")
 
     args = ctx.actions.args()
-    args.add_joined(["--plugin", "protoc-gen-es", _windows_path_normalize(ctx.executable.protoc_gen_es.path)], join_with = "=")
+    args.add_joined(["--plugin", "protoc-gen-es", _windows_path_normalize(ctx, ctx.executable.protoc_gen_es.path)], join_with = "=")
     for (key, value) in options.items():
         args.add_joined(["--es_opt", key, value], join_with = "=")
     args.add_joined(["--es_out", plugin_output], join_with = "=")
 
     if ctx.attr.gen_connect_es:
-        args.add_joined(["--plugin", "protoc-gen-connect-es", _windows_path_normalize(ctx.executable.protoc_gen_connect_es.path)], join_with = "=")
+        args.add_joined(["--plugin", "protoc-gen-connect-es", _windows_path_normalize(ctx, ctx.executable.protoc_gen_connect_es.path)], join_with = "=")
         for (key, value) in options.items():
             args.add_joined(["--connect-es_opt", key, value], join_with = "=")
         args.add_joined(["--connect-es_out", plugin_output], join_with = "=")
 
     if ctx.attr.gen_connect_query:
-        args.add_joined(["--plugin", "protoc-gen-connect-query", _windows_path_normalize(ctx.executable.protoc_gen_connect_query.path)], join_with = "=")
+        args.add_joined(["--plugin", "protoc-gen-connect-query", _windows_path_normalize(ctx, ctx.executable.protoc_gen_connect_query.path)], join_with = "=")
         for (key, value) in options.items():
             args.add_joined(["--connect-query_opt", key, value], join_with = "=")
         args.add_joined(["--connect-query_out", plugin_output], join_with = "=")
@@ -206,6 +205,11 @@ ts_proto_library = rule(
             doc = "protoc plugin to generate TanStack Query services",
             executable = True,
             cfg = "exec",
+        ),
+        "_exec_os": attr.label(
+            default = "//ts/private:exec_os",
+            cfg = "exec",
+            providers = [ExecOsInfo],
         ),
     }, **proto_toolchains.if_legacy_toolchain({
         "protoc": attr.label(default = "@com_google_protobuf//:protoc", executable = True, cfg = "exec"),
