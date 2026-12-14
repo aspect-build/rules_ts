@@ -4,6 +4,7 @@ load(":mock_transpiler.bzl", "mock")
 load(":transpiler_tests.bzl", "transpiler_test_suite")
 load(":ts_config_test.bzl", "ts_config_test_suite")
 load(":ts_lib_test.bzl", "ts_lib_test_suite")
+load(":ts_project_exec_os_test.bzl", "ts_project_exec_os_test_suite")
 load(":ts_project_test.bzl", "ts_project_test_suite")
 
 transpiler_test_suite()
@@ -13,6 +14,22 @@ ts_lib_test_suite(name = "ts_lib_test")
 ts_project_test_suite(name = "ts_project_test")
 
 ts_config_test_suite(name = "ts_config_test")
+
+ts_project_exec_os_test_suite(name = "ts_project_exec_os_test")
+
+[
+    platform(
+        name = os + "_exec",
+        constraint_values = [
+            "@platforms//cpu:x86_64",
+            "@platforms//os:" + os,
+        ],
+    )
+    for os in [
+        "linux",
+        "windows",
+    ]
+]
 
 ts_project_flags_test_suite(name = "ts_project_flags_test")
 
