@@ -3,11 +3,11 @@
 load("@aspect_bazel_lib//lib:copy_file.bzl", "copy_file_action")
 load("@aspect_bazel_lib//lib:copy_to_bin.bzl", "COPY_FILE_TO_BIN_TOOLCHAINS", "copy_file_to_bin_action", "copy_files_to_bin_actions")
 load("@aspect_bazel_lib//lib:paths.bzl", "to_output_relative_path")
-load("@aspect_bazel_lib//lib:platform_utils.bzl", "platform_utils")
 load("@aspect_bazel_lib//lib:resource_sets.bzl", "resource_set", "resource_set_attr")
 load("@aspect_rules_js//js:libs.bzl", "js_lib_helpers")
 load("@aspect_rules_js//js:providers.bzl", "JsInfo", "js_info")
 load("@bazel_skylib//lib:dicts.bzl", "dicts")
+load(":exec_os.bzl", "ExecOsInfo")
 load(":options.bzl", "OptionsInfo", "transpiler_selection_required")
 load(":ts_config.bzl", "TsConfigInfo")
 load(":ts_lib.bzl", "COMPILER_OPTION_ATTRS", "OUTPUT_ATTRS", "STD_ATTRS", _lib = "lib")
@@ -150,13 +150,12 @@ def _ts_project_impl(ctx):
     elif ctx.attr.supports_workers == 0:
         supports_workers = False
 
-    host_is_windows = platform_utils.host_platform_is_windows()
-    if host_is_windows and supports_workers:
+    if ctx.attr._exec_os[ExecOsInfo].is_windows and supports_workers:
         supports_workers = False
 
         # buildifier: disable=print
         print("""\
-WARNING: disabling ts_project workers which are not currently supported on Windows hosts.
+WARNING: disabling ts_project workers which are not currently supported on Windows.
 See https://github.com/aspect-build/rules_ts/issues/228 for more details.
 """)
 
@@ -432,7 +431,13 @@ See https://github.com/aspect-build/rules_ts/issues/361 for more details.
 
 lib = struct(
     implementation = _ts_project_impl,
-    attrs = dicts.add(COMPILER_OPTION_ATTRS, STD_ATTRS, OUTPUT_ATTRS, resource_set_attr),
+    attrs = dicts.add(COMPILER_OPTION_ATTRS, STD_ATTRS, OUTPUT_ATTRS, resource_set_attr, {
+        "_exec_os": attr.label(
+            default = "//ts/private:exec_os",
+            cfg = "exec",
+            providers = [ExecOsInfo],
+        ),
+    }),
 )
 
 ts_project = rule(
