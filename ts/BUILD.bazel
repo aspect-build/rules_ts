@@ -167,7 +167,6 @@ bzl_library(
         "@aspect_rules_js//js:providers",
         "@bazel_lib//lib:copy_to_directory",
         "@bazel_lib//lib:directory_path",
-        "@bazel_lib//lib:platform_utils",
         "@bazel_lib//lib:write_source_files",
         "@bazel_tools//tools/build_defs/repo:cache.bzl",
     ],
