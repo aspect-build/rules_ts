@@ -89,6 +89,14 @@ def ts_config_test_suite(name):
         tsconfig = ":tsconfig_with_package_json_dep",
     )
 
+    # A ts_config extending the one above, to check that the package.json still shows up in
+    # the JsInfo of consumers further down the chain.
+    ts_config(
+        name = "tsconfig_extending_package_json_dep",
+        src = "src_tsconfig_extending.json",
+        deps = [":tsconfig_with_package_json_dep"],
+    )
+
     # A ts_config target used as the tsconfig of a ts_project that also passes
     # `extends`. The macro wraps both in another ts_config, which must not drop
     # the deps of the tsconfig target it wraps.
@@ -217,6 +225,16 @@ def ts_config_test_suite(name):
         target_under_test = "use_tsconfig_target_with_extends",
     )
 
+    _ts_config_jsinfo_has_deps_test(
+        name = "tsconfig_jsinfo_has_package_json_dep_test",
+        target_under_test = "tsconfig_with_package_json_dep",
+    )
+
+    _ts_config_jsinfo_has_transitive_deps_test(
+        name = "tsconfig_jsinfo_has_transitive_package_json_dep_test",
+        target_under_test = "tsconfig_extending_package_json_dep",
+    )
+
     native.test_suite(
         name = name,
         tests = [
@@ -228,6 +246,8 @@ def ts_config_test_suite(name):
             ":tsconfig_with_package_json_dep_test",
             ":tsconfig_wrapping_ts_config_test",
             ":tsconfig_target_with_extends_test",
+            ":tsconfig_jsinfo_has_package_json_dep_test",
+            ":tsconfig_jsinfo_has_transitive_package_json_dep_test",
         ],
     )
 
@@ -290,3 +310,44 @@ def _ts_project_sees_package_json_in_tsc_inputs_test_impl(ctx):
     return analysistest.end(env)
 
 _ts_project_sees_package_json_in_tsc_inputs_test = analysistest.make(_ts_project_sees_package_json_in_tsc_inputs_test_impl)
+
+def _ts_config_jsinfo_has_deps_test_impl(ctx):
+    """Asserts a ts_config dep that is a plain file reaches its JsInfo.
+
+    Non-tsconfig deps such as a package.json are tracked by TsConfigInfo, but consumers
+    outside rules_ts (tsconfig_to_swcconfig, js_run_binary, ...) only read JsInfo, so the
+    bin-tree copies must show up there too.
+    """
+    env = analysistest.begin(ctx)
+    jsinfo = analysistest.target_under_test(env)[JsInfo]
+
+    for field, files in [
+        ("sources", jsinfo.sources),
+        ("transitive_sources", jsinfo.transitive_sources),
+    ]:
+        paths = [f.path for f in files.to_list()]
+        asserts.true(
+            env,
+            len([p for p in paths if p.endswith("/package.json")]) == 1,
+            "expected the package.json dep in JsInfo.{}, got: {}".format(field, paths),
+        )
+
+    return analysistest.end(env)
+
+_ts_config_jsinfo_has_deps_test = analysistest.make(_ts_config_jsinfo_has_deps_test_impl)
+
+def _ts_config_jsinfo_has_transitive_deps_test_impl(ctx):
+    """Same as above, for a package.json attached to a ts_config further up the extends chain."""
+    env = analysistest.begin(ctx)
+    jsinfo = analysistest.target_under_test(env)[JsInfo]
+
+    paths = [f.path for f in jsinfo.transitive_sources.to_list()]
+    asserts.true(
+        env,
+        len([p for p in paths if p.endswith("/package.json")]) == 1,
+        "expected the package.json dep in JsInfo.transitive_sources, got: {}".format(paths),
+    )
+
+    return analysistest.end(env)
+
+_ts_config_jsinfo_has_transitive_deps_test = analysistest.make(_ts_config_jsinfo_has_transitive_deps_test_impl)

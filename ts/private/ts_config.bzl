@@ -37,8 +37,12 @@ def _ts_config_impl(ctx):
     # ts_config, so gather from it as well as the direct deps.
     dep_targets = [ctx.attr.src] + ctx.attr.deps
 
+    # Deps can include both plain files (e.g. package.json) and targets that produce a JsInfo provider
+    dep_files = copy_files_to_bin_actions(ctx, ctx.files.deps)
+    sources = files + dep_files
+
     transitive_deps = [
-        depset(copy_files_to_bin_actions(ctx, ctx.files.deps)),
+        depset(dep_files),
         js_lib_helpers.gather_files_from_js_infos(
             targets = dep_targets,
             include_sources = True,
@@ -50,12 +54,12 @@ def _ts_config_impl(ctx):
     ]
 
     # TODO: now that ts_config.bzl provides a JsInfo, we should be able to remove TsConfigInfo in the future
-    # since transitive files will now be passed through transitive_types in JsInfo
+    # since transitive files will now be passed through transitive_sources in JsInfo
     for dep in dep_targets:
         if TsConfigInfo in dep:
             transitive_deps.append(dep[TsConfigInfo].deps)
 
-    transitive_sources = js_lib_helpers.gather_transitive_sources(files, dep_targets)
+    transitive_sources = js_lib_helpers.gather_transitive_sources(sources, dep_targets)
 
     transitive_types = js_lib_helpers.gather_transitive_types([], dep_targets)
 
@@ -84,10 +88,8 @@ def _ts_config_impl(ctx):
             runfiles = runfiles,
         ),
         js_info(
-            # provide tsconfig.json file via `types` and not `sources` since they are only needed
-            # for downstream ts_project rules and not in downstream runtime binary rules
             target = ctx.label,
-            sources = files_depset,
+            sources = depset(sources),
             types = depset(),
             transitive_sources = transitive_sources,
             transitive_types = transitive_types,
