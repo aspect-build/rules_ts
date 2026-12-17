@@ -56,9 +56,9 @@ def _ts_config_impl(ctx):
     ]
     sources = files + dep_files
 
-    # Like js_library, treat .json files as types too: TypeScript reads package.json
-    # ("types"/"typings", "exports", "imports") while resolving modules.
-    types = [f for f in dep_files if f.extension == "json"]
+    # TypeScript reads package.json ("types"/"typings", "exports", "imports") while resolving
+    # modules, so it is a type input too. Other plain files are sources only.
+    types = [f for f in dep_files if f.basename == "package.json"]
 
     transitive_deps = [
         depset(all_dep_files),
@@ -132,7 +132,7 @@ ts_config = rule(
             Typically tsconfig.json files referenced via `extends` (or `ts_config` targets
             providing them), and package.json files whose fields such as "type", "exports" or
             "imports" affect module resolution. Plain files become part of this target's
-            `JsInfo.sources` (and `.json` files also `JsInfo.types`); targets providing `JsInfo`,
+            `JsInfo.sources` (and package.json files also `JsInfo.types`); targets providing `JsInfo`,
             such as npm packages, are propagated through the transitive and npm fields.""",
             allow_files = True,
         ),
