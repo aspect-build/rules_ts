@@ -15,7 +15,7 @@
 "tsconfig.json files using extends"
 
 load("@aspect_rules_js//js:libs.bzl", "js_lib_helpers")
-load("@aspect_rules_js//js:providers.bzl", "js_info")
+load("@aspect_rules_js//js:providers.bzl", "JsInfo", "js_info")
 load("@bazel_lib//lib:copy_to_bin.bzl", "COPY_FILE_TO_BIN_TOOLCHAINS", "copy_file_to_bin_action", "copy_files_to_bin_actions")
 load("@bazel_lib//lib:paths.bzl", "relative_file")
 load(":compiler_inputs.bzl", "CompilerInputsInfo", "gather_npm_sources", "gather_types", "without_declaration_maps")
@@ -37,8 +37,31 @@ def _ts_config_impl(ctx):
     # ts_config, so gather from it as well as the direct deps.
     dep_targets = [ctx.attr.src] + ctx.attr.deps
 
+    # Deps can include both plain files (e.g. package.json) and targets that carry JsInfo or
+    # TsConfigInfo. Only the plain files belong to this target's own JsInfo sources/types; files
+    # of provider-backed deps (another ts_config's tsconfig, a ts_project's outputs, an npm
+    # package) reach consumers through the transitive and npm fields gathered below.
+    # TypeScript still needs every dep file as a compile input, whatever provides it.
+    all_dep_files = copy_files_to_bin_actions(ctx, ctx.files.deps)
+    plain_dep_files = {
+        f: True
+        for dep in ctx.attr.deps
+        if JsInfo not in dep and TsConfigInfo not in dep
+        for f in dep[DefaultInfo].files.to_list()
+    }
+    dep_files = [
+        copied
+        for f, copied in zip(ctx.files.deps, all_dep_files)
+        if f in plain_dep_files
+    ]
+    sources = files + dep_files
+
+    # TypeScript reads package.json ("types"/"typings", "exports", "imports") while resolving
+    # modules, so it is a type input too. Other plain files are sources only.
+    types = [f for f in dep_files if f.basename == "package.json"]
+
     transitive_deps = [
-        depset(copy_files_to_bin_actions(ctx, ctx.files.deps)),
+        depset(all_dep_files),
         js_lib_helpers.gather_files_from_js_infos(
             targets = dep_targets,
             include_sources = True,
@@ -50,14 +73,14 @@ def _ts_config_impl(ctx):
     ]
 
     # TODO: now that ts_config.bzl provides a JsInfo, we should be able to remove TsConfigInfo in the future
-    # since transitive files will now be passed through transitive_types in JsInfo
+    # since transitive files will now be passed through transitive_sources in JsInfo
     for dep in dep_targets:
         if TsConfigInfo in dep:
             transitive_deps.append(dep[TsConfigInfo].deps)
 
-    transitive_sources = js_lib_helpers.gather_transitive_sources(files, dep_targets)
+    transitive_sources = js_lib_helpers.gather_transitive_sources(sources, dep_targets)
 
-    transitive_types = js_lib_helpers.gather_transitive_types([], dep_targets)
+    transitive_types = js_lib_helpers.gather_transitive_types(types, dep_targets)
 
     npm_sources = js_lib_helpers.gather_npm_sources(
         srcs = [],
@@ -84,11 +107,9 @@ def _ts_config_impl(ctx):
             runfiles = runfiles,
         ),
         js_info(
-            # provide tsconfig.json file via `types` and not `sources` since they are only needed
-            # for downstream ts_project rules and not in downstream runtime binary rules
             target = ctx.label,
-            sources = files_depset,
-            types = depset(),
+            sources = depset(sources),
+            types = depset(types),
             transitive_sources = transitive_sources,
             transitive_types = transitive_types,
             npm_sources = npm_sources,
@@ -96,7 +117,7 @@ def _ts_config_impl(ctx):
         ),
         TsConfigInfo(deps = tsconfig_deps),
         CompilerInputsInfo(
-            types = gather_types(dep_targets),
+            types = depset(types, transitive = [gather_types(dep_targets)]),
             npm_sources = gather_npm_sources(dep_targets),
             tsconfig_deps = without_declaration_maps(tsconfig_deps),
         ),
@@ -106,7 +127,13 @@ ts_config = rule(
     implementation = _ts_config_impl,
     attrs = {
         "deps": attr.label_list(
-            doc = """Additional tsconfig.json files referenced via extends""",
+            doc = """Additional files TypeScript reads to configure the compilation.
+
+            Typically tsconfig.json files referenced via `extends` (or `ts_config` targets
+            providing them), and package.json files whose fields such as "type", "exports" or
+            "imports" affect module resolution. Plain files become part of this target's
+            `JsInfo.sources` (and package.json files also `JsInfo.types`); targets providing `JsInfo`,
+            such as npm packages, are propagated through the transitive and npm fields.""",
             allow_files = True,
         ),
         "src": attr.label(
