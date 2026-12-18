@@ -117,7 +117,7 @@ def _ts_config_impl(ctx):
         ),
         TsConfigInfo(deps = tsconfig_deps),
         CompilerInputsInfo(
-            types = gather_types(dep_targets),
+            types = depset(types, transitive = [gather_types(dep_targets)]),
             npm_sources = gather_npm_sources(dep_targets),
             tsconfig_deps = without_declaration_maps(tsconfig_deps),
         ),

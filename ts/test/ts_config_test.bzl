@@ -5,6 +5,7 @@ load("@aspect_rules_js//js:providers.bzl", "JsInfo", "js_info")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("//ts:defs.bzl", "ts_config", "ts_project")
+load("//ts/private:compiler_inputs.bzl", "CompilerInputsInfo")
 
 def ts_config_test_suite(name):
     """Test suite including all tests and data
@@ -363,18 +364,20 @@ def _ts_config_jsinfo_has_deps_test_impl(ctx):
     jsinfo = analysistest.target_under_test(env)[JsInfo]
 
     # Like js_library, .json files are also types: TypeScript reads package.json fields
-    # during module resolution.
+    # during module resolution. CompilerInputsInfo.types caches transitive_types for
+    # gather_types, so it must have the package.json too.
     for field, files in [
-        ("sources", jsinfo.sources),
-        ("transitive_sources", jsinfo.transitive_sources),
-        ("types", jsinfo.types),
-        ("transitive_types", jsinfo.transitive_types),
+        ("JsInfo.sources", jsinfo.sources),
+        ("JsInfo.transitive_sources", jsinfo.transitive_sources),
+        ("JsInfo.types", jsinfo.types),
+        ("JsInfo.transitive_types", jsinfo.transitive_types),
+        ("CompilerInputsInfo.types", analysistest.target_under_test(env)[CompilerInputsInfo].types),
     ]:
         paths = [f.path for f in files.to_list()]
         asserts.true(
             env,
             len([p for p in paths if p.endswith("/package.json")]) == 1,
-            "expected the package.json dep in JsInfo.{}, got: {}".format(field, paths),
+            "expected the package.json dep in {}, got: {}".format(field, paths),
         )
 
     return analysistest.end(env)
@@ -387,14 +390,15 @@ def _ts_config_jsinfo_has_transitive_deps_test_impl(ctx):
     jsinfo = analysistest.target_under_test(env)[JsInfo]
 
     for field, files in [
-        ("transitive_sources", jsinfo.transitive_sources),
-        ("transitive_types", jsinfo.transitive_types),
+        ("JsInfo.transitive_sources", jsinfo.transitive_sources),
+        ("JsInfo.transitive_types", jsinfo.transitive_types),
+        ("CompilerInputsInfo.types", analysistest.target_under_test(env)[CompilerInputsInfo].types),
     ]:
         paths = [f.path for f in files.to_list()]
         asserts.true(
             env,
             len([p for p in paths if p.endswith("/package.json")]) == 1,
-            "expected the package.json dep in JsInfo.{}, got: {}".format(field, paths),
+            "expected the package.json dep in {}, got: {}".format(field, paths),
         )
 
     # The package.json belongs to the extended ts_config, not this one.
