@@ -209,6 +209,16 @@ def ts_project(
             See examples of use in [examples/custom_compiler](https://github.com/aspect-build/rules_ts/blob/main/examples/custom_compiler/BUILD.bazel)
 
         validator: Label of the tsconfig validator to run when `validate = True`.
+        clone_private_typecheck: Experimental opt-in for a clone-private Darwin typecheck action.
+            Requires a Bazel binary with clone-private worker support, a direct Node executable,
+            and TypeScript 5+. Use `no_emit = True` or `isolated_typecheck = True` so
+            type-checking has a separate action. Without this opt-in the normal action is unchanged.
+        clone_private_typecheck_node: Optional direct Node executable named `node`. If omitted,
+            the resolved rules_nodejs toolchain must expose `NodeInfo.node` as a file.
+        clone_private_typecheck_typescript: Direct TypeScript `lib/typescript.js` file for custom
+            compilers; the stock compiler is supplied automatically by this macro.
+        clone_private_typecheck_libs: Direct TypeScript default lib files for custom compilers;
+            the stock compiler's libs are supplied automatically by this macro.
         allow_js: Whether TypeScript will read .js and .jsx files.
             When used with `declaration`, TypeScript will generate `.d.ts` files from `.js` files.
         resolve_json_module: Boolean; specifies whether TypeScript will read .json files.
@@ -452,6 +462,15 @@ def ts_project(
             size = "small",
             visibility = common_kwargs.get("visibility"),
         )
+
+    if (
+        kwargs.get("clone_private_typecheck") and
+        tsc == _tsc
+    ):
+        if "clone_private_typecheck_typescript" not in kwargs:
+            kwargs["clone_private_typecheck_typescript"] = "@npm_typescript//:package/lib/typescript.js"
+        if "clone_private_typecheck_libs" not in kwargs:
+            kwargs["clone_private_typecheck_libs"] = ["@npm_typescript//:typescript_libs"]
 
     ts_project_rule(
         name = name,

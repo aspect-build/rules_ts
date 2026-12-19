@@ -10,6 +10,15 @@ npm_package_internal(
     src = "package",
     package = "typescript",
     version = "ts_version",
+    visibility = ["//visibility:public"],
+)
+
+exports_files(["package/lib/typescript.js"])
+
+filegroup(
+    name = "typescript_libs",
+    srcs = glob(["package/lib/lib*.d.ts"], allow_empty = True),
+    visibility = ["//visibility:public"],
 )
 
 npm_link_package(

@@ -75,6 +75,29 @@ https://docs.aspect.build/rulesets/aspect_rules_js/docs/js_library#deps for more
         executable = True,
         cfg = "exec",
     ),
+    "clone_private_typecheck": attr.bool(
+        doc = "Experimental opt-in for a Darwin clone-private TsProjectCheck action.",
+    ),
+    "clone_private_typecheck_node": attr.label(
+        doc = "Optional direct executable file named node; otherwise use the rules_nodejs toolchain's NodeInfo.node.",
+        executable = True,
+        cfg = "exec",
+        allow_single_file = True,
+    ),
+    "clone_private_typecheck_typescript": attr.label(
+        doc = "Direct TypeScript lib/typescript.js file; the macro supplies the stock compiler's file by default.",
+        allow_single_file = [".js"],
+        cfg = "exec",
+    ),
+    "clone_private_typecheck_libs": attr.label_list(
+        doc = "Direct TypeScript lib/*.d.ts files; the macro supplies the stock default libs by default.",
+        allow_files = [".d.ts"],
+        cfg = "exec",
+    ),
+    "_clone_private_typecheck_adapter": attr.label(
+        default = "//ts/private:clone_private_typecheck_worker.js",
+        allow_single_file = True,
+    ),
     "tsconfig": attr.label(
         doc = "tsconfig.json file, see https://www.typescriptlang.org/tsconfig",
         mandatory = True,

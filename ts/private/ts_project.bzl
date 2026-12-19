@@ -13,6 +13,8 @@ load(":ts_config.bzl", "TsConfigInfo")
 load(":ts_lib.bzl", "COMPILER_OPTION_ATTRS", "OUTPUT_ATTRS", "STD_ATTRS", _lib = "lib")
 load(":ts_validate_options.bzl", _validate_lib = "lib")
 
+_NODE_TOOLCHAIN_TYPE = "@rules_nodejs//nodejs:toolchain_type"
+
 def _tsconfig_deps(target):
     return target[CompilerInputsInfo].tsconfig_deps if CompilerInputsInfo in target else without_declaration_maps(target[TsConfigInfo].deps)
 
@@ -125,6 +127,18 @@ def _ts_project_impl(ctx):
     typecheck_outs = []
 
     executable = ctx.executable.tsc
+    clone_typecheck = ctx.attr.clone_private_typecheck
+    clone_node = None
+    if clone_typecheck:
+        if not ctx.file.clone_private_typecheck_typescript:
+            fail("clone_private_typecheck requires a direct TypeScript .js tool")
+        clone_node = ctx.executable.clone_private_typecheck_node
+        if not clone_node:
+            node_toolchain = ctx.toolchains[_NODE_TOOLCHAIN_TYPE]
+            if node_toolchain and hasattr(node_toolchain, "nodeinfo") and hasattr(node_toolchain.nodeinfo, "node"):
+                clone_node = node_toolchain.nodeinfo.node
+        if type(clone_node) != "File" or clone_node.basename != "node":
+            fail("clone_private_typecheck requires a direct Node binary named node via clone_private_typecheck_node or the rules_nodejs toolchain's NodeInfo.node; wrappers and path-only toolchains are not supported")
 
     common_args = []
 
@@ -206,6 +220,8 @@ def _ts_project_impl(ctx):
     # What tsc will be emitting
     use_tsc_for_js = len(js_outs) > 0
     use_tsc_for_dts = len(typings_outs) > 0
+    if clone_typecheck and not ctx.attr.isolated_typecheck and (use_tsc_for_js or use_tsc_for_dts):
+        fail("clone_private_typecheck requires a separate TsProjectCheck action")
 
     # Special case where there are no source outputs so we add output_types to the default outputs.
     default_outputs = output_sources if len(output_sources) else output_types
@@ -217,11 +233,8 @@ def _ts_project_impl(ctx):
     if ctx.attr.isolated_typecheck or not (use_tsc_for_js or use_tsc_for_dts):
         typecheck_outputs = []
 
-        # The type-checking action does not produce any real output, so we declare an
-        # empty directory as a marker output just so that Bazel has something to depend
-        # on. Bazel pre-creates the directory itself before running the action, so tsc
-        # does not need to write anything into it.
-        typecheck_output = ctx.actions.declare_directory(ctx.attr.name + ".typecheck")
+        # Clone-private workers publish a file from WorkResponse.inline_output.
+        typecheck_output = ctx.actions.declare_file(ctx.attr.name + ".typecheck.ok") if clone_typecheck else ctx.actions.declare_directory(ctx.attr.name + ".typecheck")
         typecheck_outs.append(typecheck_output)
         typecheck_outputs.append(typecheck_output)
 
@@ -240,18 +253,99 @@ def _ts_project_impl(ctx):
             tsconfig_path = tsconfig_path,
         )
 
-        js_binary_lib.run_binary_action(
-            ctx = ctx,
-            executable = executable,
-            inputs = tsc_transitive_inputs_depset,
-            arguments = [typecheck_arguments],
-            outputs = typecheck_outputs,
-            mnemonic = "TsProjectCheck",
-            execution_requirements = {"supports-path-mapping": "1"},
-            resource_set = resource_set(ctx.attr),
-            progress_message = progress_message,
-            use_default_shell_env = True,
-        )
+        if clone_typecheck:
+            if should_generate_tsc_trace or ctx.outputs.buildinfo_out:
+                fail("clone_private_typecheck cannot generate trace or build-info outputs")
+            adapter_tool = ctx.actions.declare_file(ctx.attr.name + "_clone_worker.js")
+            typescript_tool = ctx.actions.declare_file(ctx.attr.name + "_typescript/lib/typescript.js")
+            copy_args = ctx.actions.args()
+            copy_args.add(ctx.file._clone_private_typecheck_adapter.path)
+            copy_args.add(adapter_tool.path)
+            copy_args.add(ctx.file.clone_private_typecheck_typescript.path)
+            copy_args.add(typescript_tool.path)
+            lib_tools = []
+            lib_names = {"typescript.js": True}
+            for lib in ctx.files.clone_private_typecheck_libs:
+                if lib.basename in lib_names:
+                    fail("clone_private_typecheck_libs output collides with another TypeScript tool: " + lib.basename)
+                lib_names[lib.basename] = True
+                lib_tool = ctx.actions.declare_file(ctx.attr.name + "_typescript/lib/" + lib.basename)
+                copy_args.add(lib.path)
+                copy_args.add(lib_tool.path)
+                lib_tools.append(lib_tool)
+            ctx.actions.run(
+                executable = clone_node,
+                inputs = [ctx.file._clone_private_typecheck_adapter, ctx.file.clone_private_typecheck_typescript] + ctx.files.clone_private_typecheck_libs,
+                outputs = [adapter_tool, typescript_tool] + lib_tools,
+                arguments = [
+                    "-e",
+                    """\
+const fs = require("fs");
+const path = require("path");
+for (let i = 1; i < process.argv.length; i += 2) {
+  const output = process.argv[i + 1];
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.copyFileSync(process.argv[i], output);
+}
+""",
+                    "--",
+                    copy_args,
+                ],
+                mnemonic = "TsProjectCopyTools",
+            )
+            manifest = ctx.actions.declare_file(ctx.attr.name + ".clone_typecheck.json")
+            ctx.actions.write(manifest, json.encode({
+                "bindir": ctx.bin_dir.path,
+                "typescript": typescript_tool.path,
+                "output": typecheck_output.path,
+                "args": common_args + ["--noEmit"],
+            }))
+            request_args = ctx.actions.args()
+            request_args.add("--project=" + tsconfig.path)
+            request_args.add("--output=" + typecheck_output.path)
+            request_args.use_param_file("@%s", use_always = True)
+            request_args.set_param_file_format("multiline")
+            ctx.actions.run(
+                executable = clone_node,
+                tools = [adapter_tool, typescript_tool] + lib_tools,
+                inputs = depset([manifest], transitive = [tsc_transitive_inputs_depset]),
+                outputs = [typecheck_output],
+                arguments = [
+                    "--preserve-symlinks-main",
+                    adapter_tool.path,
+                    "--imports",
+                    "--cohort=" + str(ctx.label),
+                    "--manifest=" + manifest.path,
+                    "--inline-output",
+                    "--private-input-root=../../inputs",
+                    request_args,
+                ],
+                env = {"BAZEL_BINDIR": ".", "TMPDIR": "/tmp"},
+                mnemonic = "TsProjectCheck",
+                execution_requirements = {
+                    "supports-workers": "1",
+                    "requires-worker-protocol": "proto",
+                    "supports-darwin-clone-private-worker-bootstrap": "1",
+                    "supports-darwin-clone-private-input-namespace": "1",
+                    "supports-darwin-clone-private-sparse-typecheck": "1",
+                    "no-remote": "1",
+                },
+                resource_set = resource_set(ctx.attr),
+                progress_message = progress_message,
+            )
+        else:
+            js_binary_lib.run_binary_action(
+                ctx = ctx,
+                executable = executable,
+                inputs = tsc_transitive_inputs_depset,
+                arguments = [typecheck_arguments],
+                outputs = typecheck_outputs,
+                mnemonic = "TsProjectCheck",
+                execution_requirements = {"supports-path-mapping": "1"},
+                resource_set = resource_set(ctx.attr),
+                progress_message = progress_message,
+                use_default_shell_env = True,
+            )
     else:
         # When tsc emits js but no dts, js_outs are the only artifact proving tsc ran and type-checked.
         typecheck_outs.extend(output_types if output_types else js_outs)
@@ -391,5 +485,5 @@ ts_project = rule(
     implementation = lib.implementation,
     attrs = lib.attrs,
     provides = [JsInfo],
-    toolchains = COPY_FILE_TO_BIN_TOOLCHAINS,
+    toolchains = COPY_FILE_TO_BIN_TOOLCHAINS + [config_common.toolchain_type(_NODE_TOOLCHAIN_TYPE, mandatory = False)],
 )
