@@ -1,6 +1,8 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//ts:defs.bzl", "ts_project")
+load("//ts/private:build_test.bzl", ts_build_test = "build_test")
 load(":flags_test.bzl", "ts_project_flags_test_suite")
 load(":mock_transpiler.bzl", "mock")
 load(":transpiler_tests.bzl", "transpiler_test_suite")
@@ -124,4 +126,28 @@ build_test(
         ":implied_composite",
         ":implied_nodenext",
     ],
+)
+
+# The typecheck build_test writes its own JUnit report, so Bazel need not generate one.
+write_file(
+    name = "build_test_target",
+    out = "build_test_target.txt",
+    content = [""],
+)
+
+ts_build_test(
+    name = "build_test_reports",
+    targets = [":build_test_target"],
+)
+
+sh_test(
+    name = "build_test_report_test",
+    srcs = ["build_test_report_test.sh"],
+    args = ["$(rootpath :build_test_reports)"],
+    data = [":build_test_reports"],
+    # On Windows the test is a batch file that writes no report.
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
 )
