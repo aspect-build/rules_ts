@@ -232,6 +232,10 @@ def write_tsconfig(name, config, files, out, extends = None, allow_js = None, re
     if extends:
         config["extends"] = "__extends__"
 
+        # The srcs are in "files". TypeScript would add the files that match an "include" of
+        # the extended file, such as outputs of other targets where the action isn't sandboxed.
+        config.setdefault("include", [])
+
     amended_config = struct(
         files = "__files__",
         **config
