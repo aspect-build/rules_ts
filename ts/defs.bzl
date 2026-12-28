@@ -37,17 +37,17 @@ def ts_project(
         deps = [],
         assets = [],
         extends = None,
-        allow_js = False,
+        allow_js = None,
         isolated_typecheck = False,
-        declaration = False,
-        source_map = False,
-        declaration_map = False,
+        declaration = None,
+        source_map = None,
+        declaration_map = None,
         resolve_json_module = None,
         preserve_jsx = False,
         composite = False,
         incremental = False,
-        no_emit = False,
-        emit_declaration_only = False,
+        no_emit = None,
+        emit_declaration_only = None,
         transpiler = None,
         declaration_transpiler = None,
         ts_build_info_file = None,
@@ -69,6 +69,10 @@ def ts_project(
     Some TypeScript options affect which files are emitted, and Bazel needs to predict these ahead-of-time.
     As a result, several options from the tsconfig file must be mirrored as attributes to ts_project.
     A validation action is run to help ensure that these are correctly mirrored.
+
+    If `tsconfig` is a dictionary, options whose attribute is `None` are left out of the generated
+    config file, so that the value of the extended tsconfig or the default of TypeScript is used.
+
     See https://www.typescriptlang.org/tsconfig for a listing of the TypeScript options.
 
     If you have problems getting your `ts_project` to work correctly, read the dedicated
@@ -212,9 +216,6 @@ def ts_project(
         allow_js: Whether TypeScript will read .js and .jsx files.
             When used with `declaration`, TypeScript will generate `.d.ts` files from `.js` files.
         resolve_json_module: Boolean; specifies whether TypeScript will read .json files.
-            If set to True or False and tsconfig is a dict, resolveJsonModule is set in the generated config file.
-            If set to None and tsconfig is a dict, resolveJsonModule is unset in the generated config and typescript
-            default or extended tsconfig value will be load bearing.
 
         declaration_dir: String specifying a subdirectory under the bazel-out folder where generated declaration
             outputs are written. Equivalent to the TypeScript --declarationDir option.
@@ -264,19 +265,20 @@ def ts_project(
             tsconfig = "tsconfig.json"
 
     if type(tsconfig) == type(dict()):
-        # Copy attributes <-> tsconfig properties
+        # Copy attributes <-> tsconfig properties. An attribute that isn't set stays out of the
+        # generated file, where it would override the extended file.
         tsconfig = dict(tsconfig)
         tsconfig["compilerOptions"] = dict(tsconfig.get("compilerOptions", {}))
 
         # TODO: fail if compilerOptions includes a conflict with an attribute?
         compiler_options = tsconfig["compilerOptions"]
-        source_map = compiler_options.setdefault("sourceMap", source_map)
-        declaration = compiler_options.setdefault("declaration", declaration)
-        declaration_map = compiler_options.setdefault("declarationMap", declaration_map)
-        no_emit = compiler_options.setdefault("noEmit", no_emit)
-        emit_declaration_only = compiler_options.setdefault("emitDeclarationOnly", emit_declaration_only)
-        allow_js = compiler_options.setdefault("allowJs", allow_js)
-        resolve_json_module = compiler_options.setdefault("resolveJsonModule", resolve_json_module)
+        source_map = _mirror_option(compiler_options, "sourceMap", source_map)
+        declaration = _mirror_option(compiler_options, "declaration", declaration)
+        declaration_map = _mirror_option(compiler_options, "declarationMap", declaration_map)
+        no_emit = _mirror_option(compiler_options, "noEmit", no_emit)
+        emit_declaration_only = _mirror_option(compiler_options, "emitDeclarationOnly", emit_declaration_only)
+        allow_js = _mirror_option(compiler_options, "allowJs", allow_js)
+        resolve_json_module = _mirror_option(compiler_options, "resolveJsonModule", resolve_json_module)
 
         # These options are always passed on the tsc command line so don't include them
         # in the tsconfig if not already present. At best they're redundant, but at worst
@@ -302,7 +304,6 @@ def ts_project(
                 resolve_json_module = resolve_json_module,
             )
 
-        # FIXME: need to remove keys that have a None value?
         write_tsconfig(
             name = "_gen_tsconfig_%s" % name,
             config = tsconfig,
@@ -491,6 +492,12 @@ def ts_project(
         validator = validator,
         **kwargs
     )
+
+def _mirror_option(compiler_options, option, attribute):
+    """Adds the attribute to compiler_options if only the attribute is set, and returns the value to use."""
+    if attribute != None:
+        return compiler_options.setdefault(option, attribute)
+    return compiler_options.get(option)
 
 def _default_srcs(allow_js, resolve_json_module):
     """Returns a list of srcs for ts_project when srcs is not provided."""
