@@ -100,10 +100,9 @@ function main(_a) {
         output = _a[1],
         target = _a[2],
         packageDir = _a[3],
-        attrsStr = _a[4]
-    // The Bazel ts_project attributes were json-encoded
-    // (on Windows the quotes seem to be quoted wrong, so replace backslash with quotes :shrug:)
-    var attrs = JSON.parse(attrsStr.replace(/\\/g, '"'))
+        attrsPath = _a[4]
+    // The Bazel ts_project attributes, json-encoded
+    var attrs = JSON.parse(require('fs').readFileSync(attrsPath, 'utf-8'))
     // The resolved config, in `tsc --showConfig` shape, which the checks below
     // read in place of the raw tsconfig file(s).
     var config = resolveConfig(tsconfigPath, output)

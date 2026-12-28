@@ -101,6 +101,21 @@ def _use_dir_test_impl(ctx):
 
 _use_dir_test = analysistest.make(_use_dir_test_impl)
 
+# validator_arguments_test
+def _validator_arguments_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    actions = [a for a in analysistest.target_actions(env) if a.mnemonic == "TsValidateOptions"]
+    asserts.equals(env, 1, len(actions))
+
+    # Bazel fails the action on Windows, where the validator is a batch file, if an
+    # argument has a character that cmd.exe interprets.
+    for argument in actions[0].argv[1:]:
+        for char in "\n\r\"&|<>^%!".elems():
+            asserts.false(env, char in argument, "%r in argument %s" % (char, argument))
+    return analysistest.end(env)
+
+_validator_arguments_test = analysistest.make(_validator_arguments_test_impl)
+
 def _declaration_map_dep_impl(ctx):
     type_file = ctx.actions.declare_file("provider_type.d.ts")
     type_map = ctx.actions.declare_file("provider_type.d.ts.map")
@@ -240,6 +255,11 @@ def ts_project_test_suite(name):
     )
     _dir_test(
         name = "dir_test",
+        target_under_test = "dir",
+    )
+
+    _validator_arguments_test(
+        name = "validator_arguments_test",
         target_under_test = "dir",
     )
 
@@ -580,6 +600,7 @@ def ts_project_test_suite(name):
         tests = [
             ":dir_test",
             ":use_dir_test",
+            ":validator_arguments_test",
             ":declaration_map_inputs_test",
             ":declaration_map_transitive_inputs_test",
             ":emitted_declaration_map_inputs_test",
