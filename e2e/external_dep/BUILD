@@ -98,9 +98,26 @@ ts_project(
     ],
 )
 
+# The generated tsconfig has to find a source and the extended file in another repository
+ts_project(
+    name = "external-tsconfig",
+    srcs = [
+        "lib.ts",
+        "@sub_external//subdir:lib1_types",
+    ],
+    declaration = True,
+    extends = "@sub_external//subdir:tsconfig",
+    tsconfig = {
+        "compilerOptions": {
+            "outDir": "external-tsconfig",
+        },
+    },
+)
+
 build_test(
     name = "test-external",
     targets = [
+        ":external-tsconfig",
         ":external-deps",
         "@sub_external//:lib1",
         "@sub_external//:lib-with-asset",

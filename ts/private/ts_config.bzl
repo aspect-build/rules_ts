@@ -152,6 +152,18 @@ extended configuration file as well, to pass them both to the TypeScript compile
     toolchains = COPY_FILE_TO_BIN_TOOLCHAINS,
 )
 
+def _bin_dir_path(file):
+    # The short_path of a file in another repository is "../repo/file", but its path in the
+    # bin directory is "external/repo/file".
+    if file.short_path.startswith("../"):
+        return "external/" + file.short_path.removeprefix("../")
+    return file.short_path
+
+def _relative_to(tsconfig, file):
+    """The path of a file for use in the tsconfig, starting with "./" or "../"."""
+    path = relative_file(_bin_dir_path(file), _bin_dir_path(tsconfig))
+    return path if path.startswith("../") else "./" + path
+
 def _write_tsconfig_rule(ctx):
     # TODO: is it useful to expand Make variables in the content?
     content = ctx.attr.content
@@ -160,38 +172,18 @@ def _write_tsconfig_rule(ctx):
         # is documented: "The path may use Node.js style resolution."
         # https://www.typescriptlang.org/tsconfig#extends
         # That means that we must start with explicit "./" segment.
-        extends_path = relative_file(ctx.file.extends.short_path, ctx.outputs.out.short_path)
-        if not extends_path.startswith("../"):
-            extends_path = "./" + extends_path
-        content = content.replace("__extends__", extends_path)
-
-    # The prefix of source files that are within the same package as the tsconfig file.
-    local_package_prefix = "%s/" % ctx.label.package if ctx.label.package else ""
-    if (len(ctx.label.repo_name) > 0):
-        # If the target is inside another workspace the prefix also contains the navigation to that workspace.
-        local_package_prefix = "../{}/{}".format(ctx.label.repo_name, local_package_prefix)
-
-    # The path to navigate to the root of the workspace
-    path_to_root = "/".join([".."] * (ctx.label.package.count("/") + 1))
+        content = content.replace("__extends__", _relative_to(ctx.outputs.out, ctx.file.extends))
 
     # Compute the list of source files with paths relative to the generated tsconfig file.
     allow_js = ctx.attr.allow_js
     resolve_json_module = ctx.attr.resolve_json_module
-    local_package_prefix_len = len(local_package_prefix)
-    root_prefix = "./%s/" % path_to_root
     src_files = []
     for f in ctx.files.files:
         # Only include typescript source files
         if not _lib.is_ts_src(f.basename, allow_js, resolve_json_module, True):
             continue
 
-        short_path = f.short_path
-        if short_path.startswith(local_package_prefix):
-            # Files within this project or subdirs can avoid the ugly ../ prefix
-            src_files.append("./" + short_path[local_package_prefix_len:])
-        else:
-            # Files from parent/sibling projects must navigate up to the workspace root
-            src_files.append(root_prefix + short_path)
+        src_files.append(_relative_to(ctx.outputs.out, f))
 
     content = content.replace("\"__files__\"", str(src_files))
     ctx.actions.write(
