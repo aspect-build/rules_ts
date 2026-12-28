@@ -15,8 +15,10 @@ Assumes all tsconfig file deps are already copied to the bin directory.
 """
     resolved = ctx.actions.declare_file("%s.resolved.tsconfig.json" % ctx.label.name)
 
-    arguments = ctx.actions.args()
-    config = struct(
+    # The attributes go through a file: on Windows the validator starts through a
+    # batch file, and Bazel refuses to pass a batch file an argument with quotes.
+    attrs = ctx.actions.declare_file("%s.validated_attrs.json" % ctx.label.name)
+    ctx.actions.write(attrs, json.encode(struct(
         allow_js = ctx.attr.allow_js,
         declaration = ctx.attr.declaration,
         declaration_dir = ctx.attr.declaration_dir,
@@ -32,19 +34,21 @@ Assumes all tsconfig file deps are already copied to the bin directory.
         ts_build_info_file = ctx.attr.ts_build_info_file,
         isolated_typecheck = ctx.attr.isolated_typecheck,
         root_dir = ctx.attr.root_dir,
-    )
+    )))
+
+    arguments = ctx.actions.args()
     arguments.add_all([
         to_output_relative_path(tsconfig),
         to_output_relative_path(resolved),
         str(ctx.label),
         _lib.join(ctx.label.workspace_root, ctx.label.package),
-        json.encode(config),
+        to_output_relative_path(attrs),
     ])
 
     js_binary_lib.run_binary_action(
         ctx = ctx,
         executable = ctx.executable.validator,
-        inputs = tsconfig_deps,
+        inputs = depset([attrs], transitive = [tsconfig_deps]),
         outputs = [resolved],
         arguments = [arguments],
         mnemonic = "TsValidateOptions",
