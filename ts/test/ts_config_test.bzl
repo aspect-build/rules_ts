@@ -276,6 +276,43 @@ def ts_config_test_suite(name):
         target_under_test = "tsconfig_with_provider_deps",
     )
 
+    # The generated tsconfig of a dict() only has the options that the dict() or an attribute
+    # sets, so that the others come from the extended file.
+    ts_project(
+        name = "use_tsconfig_dict_unset_options",
+        srcs = [":src_ts"],
+        extends = ":tsconfig",
+        tags = ["manual"],
+        tsconfig = {},
+    )
+    _generated_tsconfig_options_test(
+        name = "tsconfig_dict_unset_options_test",
+        expected = "{}",
+        target_under_test = "_gen_tsconfig_use_tsconfig_dict_unset_options",
+    )
+    ts_project(
+        name = "use_tsconfig_dict_set_options",
+        srcs = [":src_ts"],
+        allow_js = True,
+        declaration = False,
+        extends = ":tsconfig",
+        resolve_json_module = False,
+        source_map = True,
+        tags = ["manual"],
+        tsconfig = {"compilerOptions": {"outDir": "dict-set-options-outdir", "sourceMap": False}},
+    )
+    _generated_tsconfig_options_test(
+        name = "tsconfig_dict_set_options_test",
+        expected = json.encode({
+            "allowJs": True,
+            "declaration": False,
+            "outDir": "dict-set-options-outdir",
+            "resolveJsonModule": False,
+            "sourceMap": False,
+        }),
+        target_under_test = "_gen_tsconfig_use_tsconfig_dict_set_options",
+    )
+
     native.test_suite(
         name = name,
         tests = [
@@ -290,8 +327,21 @@ def ts_config_test_suite(name):
             ":tsconfig_jsinfo_has_package_json_dep_test",
             ":tsconfig_jsinfo_has_transitive_package_json_dep_test",
             ":tsconfig_jsinfo_provider_deps_test",
+            ":tsconfig_dict_unset_options_test",
+            ":tsconfig_dict_set_options_test",
         ],
     )
+
+def _generated_tsconfig_options_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    [write] = [a for a in analysistest.target_actions(env) if a.mnemonic == "FileWrite"]
+    asserts.equals(env, json.decode(ctx.attr.expected), json.decode(write.content)["compilerOptions"])
+    return analysistest.end(env)
+
+_generated_tsconfig_options_test = analysistest.make(
+    _generated_tsconfig_options_test_impl,
+    attrs = {"expected": attr.string()},
+)
 
 def _ts_project_outputs_only_srcs_types_test_impl(ctx):
     env = analysistest.begin(ctx)
