@@ -276,6 +276,28 @@ def ts_config_test_suite(name):
         target_under_test = "tsconfig_with_provider_deps",
     )
 
+    # The dict() of a target that extends another file doesn't inherit its "include"
+    _generated_tsconfig_include_test(
+        name = "tsconfig_dict_extends_include_test",
+        expected = "[]",
+        target_under_test = "_gen_tsconfig_use_tsconfig_dict",
+    )
+    ts_project(
+        name = "use_tsconfig_dict_with_include",
+        srcs = [":src_ts"],
+        extends = ":tsconfig",
+        tags = ["manual"],
+        tsconfig = {
+            "compilerOptions": {"declaration": True, "outDir": "dict-include-outdir"},
+            "include": ["types/*.d.ts"],
+        },
+    )
+    _generated_tsconfig_include_test(
+        name = "tsconfig_dict_own_include_test",
+        expected = """["types/*.d.ts"]""",
+        target_under_test = "_gen_tsconfig_use_tsconfig_dict_with_include",
+    )
+
     native.test_suite(
         name = name,
         tests = [
@@ -290,8 +312,25 @@ def ts_config_test_suite(name):
             ":tsconfig_jsinfo_has_package_json_dep_test",
             ":tsconfig_jsinfo_has_transitive_package_json_dep_test",
             ":tsconfig_jsinfo_provider_deps_test",
+            ":tsconfig_dict_extends_include_test",
+            ":tsconfig_dict_own_include_test",
         ],
     )
+
+def _generated_tsconfig(env):
+    """The content of a _gen_tsconfig_* target, decoded."""
+    [write] = [a for a in analysistest.target_actions(env) if a.mnemonic == "FileWrite"]
+    return json.decode(write.content)
+
+def _generated_tsconfig_include_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.equals(env, json.decode(ctx.attr.expected), _generated_tsconfig(env).get("include"))
+    return analysistest.end(env)
+
+_generated_tsconfig_include_test = analysistest.make(
+    _generated_tsconfig_include_test_impl,
+    attrs = {"expected": attr.string()},
+)
 
 def _ts_project_outputs_only_srcs_types_test_impl(ctx):
     env = analysistest.begin(ctx)

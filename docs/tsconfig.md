@@ -64,6 +64,9 @@ written into the generated file:
 - each file in srcs will be converted to a relative path in the `files` section.
 - the `extends` attribute will be converted to a relative path
 
+An `include` in the extended file is not inherited, since `files` already lists all of `srcs`.
+To use one, add `include` to the dictionary.
+
 The generated `tsconfig.json` file can be inspected in `bazel-out`.
 
 > Remember that editors need to know some of the tsconfig settings, so if you rely
